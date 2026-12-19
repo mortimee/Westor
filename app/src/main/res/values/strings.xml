@@ -23,4 +23,9 @@
     <string name="empty_activity_subtitle">When the router is active, apps blocked on the current network will log their attempted connections here in real time.</string>
     <string name="empty_apps_title">No matching apps</string>
     <string name="empty_apps_subtitle">Try clearing your search or switching the network filter above.</string>
+    <string name="debug_console_title">Debug Console</string>
+    <string name="debug_console_subtitle">Inspect build info, tunnel state, package scan metrics, and live engine logs.</string>
+    <string name="badge_service">SERVICE</string>
+    <string name="empty_debug_logs_title">No debug events recorded yet</string>
+    <string name="empty_debug_logs_subtitle">Toggle the router, change an app rule, or tap Refresh Network / Rescan Apps to capture live events.</string>
 </resources>

@@ -2,6 +2,7 @@ package com.example
 
 import com.example.data.model.NetworkMode
 import com.example.data.model.TransportType
+import com.example.data.repository.AppScannerRepository
 import com.example.vpn.PacketParser
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -64,5 +65,13 @@ class NetRouteLogicTest {
     @Test
     fun `packet parser rejects truncated buffers`() {
         assertNull(PacketParser.parse(ByteArray(10), 10))
+    }
+
+    @Test
+    fun `device service package list includes samsung and android core services`() {
+        assertTrue(AppScannerRepository.DEVICE_SERVICE_PACKAGES.contains("com.samsung.android.svcagent"))
+        assertTrue(AppScannerRepository.DEVICE_SERVICE_PACKAGES.contains("com.samsung.android.lool"))
+        assertTrue(AppScannerRepository.DEVICE_SERVICE_PACKAGES.contains("com.samsung.android.sm.devicesecurity"))
+        assertTrue(AppScannerRepository.DEVICE_SERVICE_PACKAGES.contains("com.google.android.gms"))
     }
 }

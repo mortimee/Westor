@@ -21,6 +21,8 @@ import com.example.R
 import com.example.data.local.TrafficEventEntity
 import com.example.data.model.NetworkMode
 import com.example.data.model.TransportType
+import com.example.debug.DebugLogger
+import com.example.debug.DebugTag
 import com.example.service.NetRouteTileService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -56,10 +58,16 @@ class NetRouteVpnService : VpnService() {
         val action = intent?.action ?: ACTION_START
         when (action) {
             ACTION_STOP -> {
+                DebugLogger.i(DebugTag.VPN, "Received ACTION_STOP")
                 stopEngine()
                 return START_NOT_STICKY
             }
-            ACTION_START, ACTION_RECONFIGURE -> {
+            ACTION_START -> {
+                DebugLogger.i(DebugTag.VPN, "Received ACTION_START")
+                startOrReconfigureEngine()
+            }
+            ACTION_RECONFIGURE -> {
+                DebugLogger.i(DebugTag.VPN, "Received ACTION_RECONFIGURE")
                 startOrReconfigureEngine()
             }
         }
@@ -67,6 +75,8 @@ class NetRouteVpnService : VpnService() {
     }
 
     override fun onRevoke() {
+        DebugLogger.w(DebugTag.VPN, "VPN permission revoked by system")
+        VpnRuntimeState.recordError("VPN permission was revoked by Android")
         stopEngine()
         super.onRevoke()
     }
@@ -147,6 +157,7 @@ class NetRouteVpnService : VpnService() {
         if (captured.isEmpty()) {
             // Standby mode: route only self so all other apps & system services stay on native network
             runCatching { builder.addAllowedApplication(packageName) }
+            DebugLogger.d(DebugTag.VPN, "TUN configured in standby mode (transport=${activeTransport.name}, captured=0)")
         } else {
             var addedAny = false
             for (pkg in captured) {
@@ -155,27 +166,40 @@ class NetRouteVpnService : VpnService() {
                     builder.addAllowedApplication(pkg)
                     addedAny = true
                 } catch (_: PackageManager.NameNotFoundException) {
-                    // App was uninstalled
+                    DebugLogger.w(DebugTag.VPN, "Skipped uninstalled package in rule: $pkg")
                 }
             }
             if (!addedAny) {
                 runCatching { builder.addAllowedApplication(packageName) }
             }
+            DebugLogger.d(DebugTag.VPN, "TUN allowedApplications=${captured.joinToString(", ")}")
         }
 
-        val pfd = runCatching { builder.establish() }.getOrNull()
+        val pfd = runCatching { builder.establish() }
+            .onFailure {
+                DebugLogger.e(DebugTag.VPN, "Builder.establish() threw exception", it)
+                VpnRuntimeState.recordError("TUN establish failed: ${it.message}")
+            }
+            .getOrNull()
         tunInterface = pfd
 
         if (pfd != null) {
             VpnRuntimeState.setRunning(
                 running = true,
                 capturedCount = captured.size,
-                transport = activeTransport
+                transport = activeTransport,
+                capturedPackages = captured
+            )
+            DebugLogger.i(
+                DebugTag.VPN,
+                "TUN established on ${activeTransport.displayName} (captured=${captured.size}, mtu=1500)"
             )
             updateNotification(captured.size, activeTransport)
             NetRouteTileService.requestTileRefresh(this)
             startPacketDrainLoop(pfd, captured, activeTransport)
         } else {
+            DebugLogger.e(DebugTag.VPN, "Builder.establish() returned null — stopping engine")
+            VpnRuntimeState.recordError("VPN interface establish() returned null")
             stopEngine()
         }
     }
@@ -291,8 +315,10 @@ class NetRouteVpnService : VpnService() {
         VpnRuntimeState.setRunning(
             running = false,
             capturedCount = 0,
-            transport = app.networkMonitor.transportState.value.activeTransport
+            transport = app.networkMonitor.transportState.value.activeTransport,
+            capturedPackages = emptyList()
         )
+        DebugLogger.i(DebugTag.VPN, "NetRoute VPN engine stopped")
         NetRouteTileService.requestTileRefresh(this)
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
@@ -376,6 +402,17 @@ class NetRouteVpnService : VpnService() {
                 action = ACTION_STOP
             }
             context.startService(intent)
+        }
+
+        fun reconfigure(context: Context) {
+            val intent = Intent(context, NetRouteVpnService::class.java).apply {
+                action = ACTION_RECONFIGURE
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                context.startForegroundService(intent)
+            } else {
+                context.startService(intent)
+            }
         }
     }
 }

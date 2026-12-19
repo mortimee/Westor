@@ -8,6 +8,8 @@ import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import com.example.MainActivity
+import com.example.debug.DebugLogger
+import com.example.debug.DebugTag
 import com.example.vpn.NetRouteVpnService
 import com.example.vpn.VpnRuntimeState
 
@@ -22,14 +24,17 @@ class NetRouteTileService : TileService() {
         super.onClick()
         val isRunning = VpnRuntimeState.status.value.isRunning
         if (isRunning) {
+            DebugLogger.i(DebugTag.TILE, "Quick Tile clicked -> stopping engine")
             NetRouteVpnService.stop(this)
             syncTileUi(forceState = false)
         } else {
             val prepareIntent = VpnService.prepare(this)
             if (prepareIntent == null) {
+                DebugLogger.i(DebugTag.TILE, "Quick Tile clicked -> starting engine")
                 NetRouteVpnService.start(this)
                 syncTileUi(forceState = true)
             } else {
+                DebugLogger.w(DebugTag.TILE, "Quick Tile clicked -> VPN consent needed, opening app")
                 val launchIntent = Intent(this, MainActivity::class.java).apply {
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     putExtra(EXTRA_REQUEST_VPN, true)

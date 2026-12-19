@@ -7,5 +7,6 @@ data class InstalledAppInfo(
     val isSystemApp: Boolean,
     val requestsInternet: Boolean,
     val versionName: String,
-    val mode: NetworkMode = NetworkMode.AUTO
+    val mode: NetworkMode = NetworkMode.AUTO,
+    val isDeviceService: Boolean = false
 )

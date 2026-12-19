@@ -17,13 +17,16 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.CellTower
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.Router
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -31,6 +34,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.ui.res.stringResource
+import com.example.BuildConfig
+import com.example.R
+import com.example.debug.DebugLevel
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,6 +54,8 @@ fun EngineScreen(
     onSetOnlyInternetApps: (Boolean) -> Unit,
     onSetLogBlockedConnections: (Boolean) -> Unit,
     onSetAutoReconfigure: (Boolean) -> Unit,
+    onSetDebugLoggingEnabled: (Boolean) -> Unit,
+    onOpenDebugConsole: () -> Unit,
     onResetAllRules: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -166,6 +175,67 @@ fun EngineScreen(
                             onCheckedChange = onSetAutoReconfigure,
                             testTag = "toggle_auto_reconfigure"
                         )
+                        HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
+                        PreferenceSwitchRow(
+                            title = "Verbose Debug Logging",
+                            subtitle = "Record detailed TUN, network, and package scan events",
+                            checked = uiState.preferences.debugLoggingEnabled,
+                            onCheckedChange = onSetDebugLoggingEnabled,
+                            testTag = "toggle_debug_logging"
+                        )
+                    }
+                }
+            }
+
+            item(key = "debug_console_card") {
+                val errorCount = uiState.debugLogs.count {
+                    it.level == DebugLevel.ERROR || it.level == DebugLevel.WARN
+                }
+                Card(
+                    shape = RoundedCornerShape(22.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(18.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.BugReport,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(28.dp)
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(id = R.string.debug_console_title),
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                            Text(
+                                text = "Build ${BuildConfig.BUILD_TYPE} • ${uiState.debugLogs.size} logs" +
+                                    if (errorCount > 0) " • $errorCount warn/err" else "",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = if (errorCount > 0) semantic.warningAccent else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        FilledTonalButton(
+                            onClick = onOpenDebugConsole,
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("open_debug_console_button"),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text("Open")
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Icon(
+                                imageVector = Icons.Rounded.ChevronRight,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
                     }
                 }
             }

@@ -5,6 +5,8 @@ import com.example.data.local.NetRouteDatabase
 import com.example.data.local.SettingsPreferences
 import com.example.data.repository.AppScannerRepository
 import com.example.data.repository.NetRouteRepository
+import com.example.debug.DebugLogger
+import com.example.debug.DebugTag
 import com.example.network.NetworkMonitor
 
 class NetRouteApp : Application() {
@@ -26,6 +28,10 @@ class NetRouteApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        DebugLogger.i(
+            DebugTag.SYS,
+            "NetRoute started (v${BuildConfig.VERSION_NAME}, buildType=${BuildConfig.BUILD_TYPE})"
+        )
         database = NetRouteDatabase.getInstance(this)
         preferences = SettingsPreferences(this)
         appScanner = AppScannerRepository(this)

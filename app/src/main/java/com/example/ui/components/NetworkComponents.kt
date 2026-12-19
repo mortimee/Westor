@@ -365,7 +365,19 @@ fun AppRuleCard(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false)
                         )
-                        if (app.isSystemApp) {
+                        if (app.isDeviceService) {
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = semantic.autoContainer
+                            ) {
+                                Text(
+                                    text = stringResource(id = R.string.badge_service),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = semantic.onAutoContainer,
+                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                )
+                            }
+                        } else if (app.isSystemApp) {
                             Surface(
                                 shape = RoundedCornerShape(6.dp),
                                 color = MaterialTheme.colorScheme.surfaceContainerHigh

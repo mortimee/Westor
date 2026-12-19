@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.Bookmarks
 import androidx.compose.material.icons.outlined.MonitorHeart
@@ -36,6 +37,7 @@ import androidx.compose.material.icons.rounded.SettingsEthernet
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -69,6 +71,7 @@ import com.example.service.NetRouteTileService
 import com.example.ui.components.AppDetailBottomSheet
 import com.example.ui.screens.ActivityScreen
 import com.example.ui.screens.AppsScreen
+import com.example.ui.screens.DebugScreen
 import com.example.ui.screens.EngineScreen
 import com.example.ui.screens.ProfilesScreen
 import com.example.ui.theme.NetRouteTheme
@@ -80,6 +83,7 @@ const val ROUTE_APPS = "apps"
 const val ROUTE_PROFILES = "profiles"
 const val ROUTE_ACTIVITY = "activity"
 const val ROUTE_ENGINE = "engine"
+const val ROUTE_DEBUG = "debug"
 
 private data class NavDestination(
     val route: String,
@@ -228,12 +232,26 @@ fun NetRouteRootApp(
             snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
             topBar = {
                 CenterAlignedTopAppBar(
+                    navigationIcon = {
+                        if (currentRoute == ROUTE_DEBUG) {
+                            IconButton(
+                                onClick = { navController.popBackStack() },
+                                modifier = Modifier.testTag("debug_back_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                    contentDescription = "Back"
+                                )
+                            }
+                        }
+                    },
                     title = {
                         Text(
                             text = when (currentRoute) {
                                 ROUTE_PROFILES -> "Profiles & Presets"
                                 ROUTE_ACTIVITY -> "Live Activity"
                                 ROUTE_ENGINE -> "Routing Engine"
+                                ROUTE_DEBUG -> stringResource(id = R.string.debug_console_title)
                                 else -> stringResource(id = R.string.app_name)
                             },
                             style = MaterialTheme.typography.headlineSmall
@@ -365,12 +383,33 @@ fun NetRouteRootApp(
                                 onSetOnlyInternetApps = viewModel::setOnlyInternetApps,
                                 onSetLogBlockedConnections = viewModel::setLogBlockedConnections,
                                 onSetAutoReconfigure = viewModel::setAutoReconfigureOnSwitch,
+                                onSetDebugLoggingEnabled = viewModel::setDebugLoggingEnabled,
+                                onOpenDebugConsole = {
+                                    navController.navigate(ROUTE_DEBUG)
+                                },
                                 onResetAllRules = {
                                     viewModel.resetAllRules()
                                     coroutineScope.launch {
                                         snackbarHostState.showSnackbar("All per-app rules reset to Auto")
                                     }
                                 }
+                            )
+                        }
+                        composable(ROUTE_DEBUG) {
+                            DebugScreen(
+                                uiState = uiState,
+                                onSetDebugLoggingEnabled = viewModel::setDebugLoggingEnabled,
+                                onForceRefreshNetwork = viewModel::forceRefreshNetwork,
+                                onRescanApps = viewModel::refreshInstalledApps,
+                                onReconfigureTunnel = {
+                                    if (uiState.vpnStatus.isRunning) {
+                                        NetRouteVpnService.reconfigure(context)
+                                        coroutineScope.launch {
+                                            snackbarHostState.showSnackbar("Requested TUN reconfigure")
+                                        }
+                                    }
+                                },
+                                onClearDebugLogs = viewModel::clearDebugLogs
                             )
                         }
                     }

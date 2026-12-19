@@ -11,6 +11,9 @@ import com.example.data.local.TrafficEventEntity
 import com.example.data.model.ActiveTransportState
 import com.example.data.model.InstalledAppInfo
 import com.example.data.model.NetworkMode
+import com.example.debug.DebugLogEntry
+import com.example.debug.DebugLogger
+import com.example.debug.DebugTag
 import com.example.vpn.VpnRuntimeState
 import com.example.vpn.VpnRuntimeStatus
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,6 +26,7 @@ import kotlinx.coroutines.launch
 enum class AppFilter(val label: String) {
     ALL("All"),
     USER_APPS("Downloaded"),
+    DEVICE_SERVICES("Services"),
     WIFI_ONLY("Wi-Fi Only"),
     MOBILE_ONLY("Mobile Only"),
     BLOCKED("Blocked"),
@@ -43,6 +47,7 @@ data class MainUiState(
     val preferences: EnginePreferences = EnginePreferences(),
     val trafficEvents: List<TrafficEventEntity> = emptyList(),
     val savedProfiles: List<NetworkProfileEntity> = emptyList(),
+    val debugLogs: List<DebugLogEntry> = emptyList(),
     val selectedAppForSheet: InstalledAppInfo? = null
 )
 
@@ -66,8 +71,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     ) { rawApps, rulesMap, enginePrefs ->
         rawApps
             .filter { appInfo ->
-                val showSystem = enginePrefs.showSystemApps || (rulesMap[appInfo.packageName] != null)
-                val internetMatch = !enginePrefs.onlyInternetApps || appInfo.requestsInternet
+                val showSystem = enginePrefs.showSystemApps ||
+                    appInfo.isDeviceService ||
+                    (rulesMap[appInfo.packageName] != null)
+                val internetMatch = !enginePrefs.onlyInternetApps ||
+                    appInfo.requestsInternet ||
+                    appInfo.isDeviceService
                 (!appInfo.isSystemApp || showSystem) && internetMatch
             }
             .map { appInfo ->
@@ -92,9 +101,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             repository.recentTrafficEvents,
             repository.savedProfiles
         ) { transport, vpnStatus, enginePrefs, events, profiles ->
+            DebugLogger.verboseEnabled = enginePrefs.debugLoggingEnabled
             Tuple5(transport, vpnStatus, enginePrefs, events, profiles)
-        }
-    ) { left, right ->
+        },
+        DebugLogger.logs
+    ) { left, right, debugLogs ->
         val (loading, allVisibleApps, query, filter, selectedPkg) = left
         val (transport, vpnStatus, enginePrefs, events, profiles) = right
 
@@ -105,7 +116,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 appInfo.packageName.lowercase().contains(q)
             val matchesFilter = when (filter) {
                 AppFilter.ALL -> true
-                AppFilter.USER_APPS -> !appInfo.isSystemApp
+                AppFilter.USER_APPS -> !appInfo.isSystemApp && !appInfo.isDeviceService
+                AppFilter.DEVICE_SERVICES -> appInfo.isDeviceService
                 AppFilter.WIFI_ONLY -> appInfo.mode == NetworkMode.WIFI_ONLY
                 AppFilter.MOBILE_ONLY -> appInfo.mode == NetworkMode.MOBILE_ONLY
                 AppFilter.BLOCKED -> appInfo.mode == NetworkMode.BLOCKED
@@ -128,6 +140,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             preferences = enginePrefs,
             trafficEvents = events,
             savedProfiles = profiles,
+            debugLogs = debugLogs,
             selectedAppForSheet = selectedPkg?.let { pkg ->
                 allVisibleApps.firstOrNull { it.packageName == pkg }
             }
@@ -150,6 +163,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun forceRefreshNetwork() {
+        DebugLogger.i(DebugTag.NET, "Manual network state refresh requested")
+        networkMonitor.recomputeState()
+    }
+
     fun updateSearchQuery(query: String) {
         _searchQuery.value = query
     }
@@ -165,6 +183,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setAppMode(packageName: String, mode: NetworkMode) {
         viewModelScope.launch {
             repository.setAppMode(packageName, mode)
+            DebugLogger.i(DebugTag.RULE, "Rule updated: $packageName -> ${mode.name}")
         }
     }
 
@@ -174,12 +193,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 .filter { !it.isSystemApp }
                 .associate { it.packageName to mode }
             repository.setBatchModes(updates)
+            DebugLogger.i(DebugTag.RULE, "Batch preset applied: ${updates.size} user apps -> ${mode.name}")
         }
     }
 
     fun resetAllRules() {
         viewModelScope.launch {
             repository.resetAllRules()
+            DebugLogger.i(DebugTag.RULE, "All per-app rules reset to AUTO")
         }
     }
 
@@ -187,18 +208,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (name.isBlank()) return
         viewModelScope.launch {
             repository.saveCurrentRulesAsProfile(name, description)
+            DebugLogger.i(DebugTag.RULE, "Saved profile snapshot: \"$name\"")
         }
     }
 
     fun applyProfile(profile: NetworkProfileEntity) {
         viewModelScope.launch {
             repository.applyProfile(profile)
+            DebugLogger.i(DebugTag.RULE, "Applied profile snapshot: \"${profile.name}\" (${profile.ruleCount} rules)")
         }
     }
 
     fun deleteProfile(profileId: Long) {
         viewModelScope.launch {
             repository.deleteProfile(profileId)
+            DebugLogger.d(DebugTag.RULE, "Deleted profile id=$profileId")
         }
     }
 
@@ -206,30 +230,48 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             repository.clearTrafficEvents()
             VpnRuntimeState.resetSessionCounters()
+            DebugLogger.i(DebugTag.SYS, "Traffic activity logs & session counters cleared")
         }
+    }
+
+    fun clearDebugLogs() {
+        DebugLogger.clear()
+        DebugLogger.i(DebugTag.SYS, "Debug log buffer cleared")
     }
 
     fun setShowSystemApps(show: Boolean) {
         viewModelScope.launch {
             prefs.setShowSystemApps(show)
+            DebugLogger.d(DebugTag.SYS, "Preference showSystemApps=$show")
         }
     }
 
     fun setOnlyInternetApps(onlyInternet: Boolean) {
         viewModelScope.launch {
             prefs.setOnlyInternetApps(onlyInternet)
+            DebugLogger.d(DebugTag.SYS, "Preference onlyInternetApps=$onlyInternet")
         }
     }
 
     fun setLogBlockedConnections(enabled: Boolean) {
         viewModelScope.launch {
             prefs.setLogBlockedConnections(enabled)
+            DebugLogger.d(DebugTag.SYS, "Preference logBlockedConnections=$enabled")
         }
     }
 
     fun setAutoReconfigureOnSwitch(enabled: Boolean) {
         viewModelScope.launch {
             prefs.setAutoReconfigureOnSwitch(enabled)
+            DebugLogger.d(DebugTag.SYS, "Preference autoReconfigureOnSwitch=$enabled")
+        }
+    }
+
+    fun setDebugLoggingEnabled(enabled: Boolean) {
+        DebugLogger.verboseEnabled = enabled
+        viewModelScope.launch {
+            prefs.setDebugLoggingEnabled(enabled)
+            DebugLogger.i(DebugTag.SYS, "Verbose debug logging set to $enabled")
         }
     }
 

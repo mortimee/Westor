@@ -15,6 +15,26 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
+        <package android:name="com.samsung.android.svcagent" />
+        <package android:name="com.samsung.android.lool" />
+        <package android:name="com.samsung.android.sm.devicesecurity" />
+        <package android:name="com.samsung.android.kgclient" />
+        <package android:name="com.samsung.android.sdm.config" />
+        <package android:name="com.samsung.android.dqagent" />
+        <package android:name="com.samsung.android.app.omcagent" />
+        <package android:name="com.samsung.android.app.updatecenter" />
+        <package android:name="com.wssyncmldm" />
+        <package android:name="com.sec.android.soagent" />
+        <package android:name="com.sec.android.diagmonagent" />
+        <package android:name="com.samsung.android.fmm" />
+        <package android:name="com.samsung.android.rubin.app" />
+        <package android:name="com.samsung.android.scs" />
+        <package android:name="com.samsung.android.cidmanager" />
+        <package android:name="com.samsung.android.forest" />
+        <package android:name="com.android.devicelockcontroller" />
+        <package android:name="com.google.android.devicelockcontroller" />
+        <package android:name="com.google.android.gms" />
+        <package android:name="com.android.vending" />
     </queries>
 
     <application
