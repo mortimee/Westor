@@ -1,0 +1,6 @@
+{
+  "name": "NetRoute",
+  "description": "Per-app Wi-Fi and mobile data network controller and local firewall for Samsung Galaxy and Android devices.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

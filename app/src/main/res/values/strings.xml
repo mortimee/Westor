@@ -1,0 +1,26 @@
+<resources>
+    <string name="app_name">NetRoute</string>
+    <string name="tile_label">NetRoute</string>
+    <string name="vpn_notification_channel_name">NetRoute Active Router</string>
+    <string name="vpn_notification_channel_desc">Shows when NetRoute per-app Wi-Fi and Mobile Data rules are active.</string>
+    <string name="vpn_notification_title">NetRoute Engine Active</string>
+    <string name="vpn_action_pause">Pause</string>
+    <string name="vpn_action_resume">Resume</string>
+    <string name="hero_banner_cd">NetRoute per-app traffic splitting illustration</string>
+    <string name="nav_apps">Apps</string>
+    <string name="nav_profiles">Profiles</string>
+    <string name="nav_activity">Activity</string>
+    <string name="nav_engine">Engine</string>
+    <string name="status_active">Router Active</string>
+    <string name="status_paused">Router Paused</string>
+    <string name="status_permission_needed">Tap to Enable Router</string>
+    <string name="search_apps_hint">Search installed apps or packages…</string>
+    <string name="mode_auto">Auto</string>
+    <string name="mode_wifi">Wi-Fi</string>
+    <string name="mode_mobile">Mobile</string>
+    <string name="mode_block">Block</string>
+    <string name="empty_activity_title">No intercepted connections yet</string>
+    <string name="empty_activity_subtitle">When the router is active, apps blocked on the current network will log their attempted connections here in real time.</string>
+    <string name="empty_apps_title">No matching apps</string>
+    <string name="empty_apps_subtitle">Try clearing your search or switching the network filter above.</string>
+</resources>
