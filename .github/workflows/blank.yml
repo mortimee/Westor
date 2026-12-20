@@ -30,10 +30,12 @@ jobs:
         shell: bash
         run: |
           if [ -f "debug.keystore.base64" ] && [ -s "debug.keystore.base64" ]; then
-            tr -d '\r\n' < debug.keystore.base64 | base64 --decode > debug.keystore
-            echo "Decoded debug.keystore from debug.keystore.base64"
-          elif [ ! -f "debug.keystore" ]; then
-            keytool -genkeypair -v \
+            tr -d '\r\n ' < debug.keystore.base64 | base64 --decode > debug.keystore || true
+          fi
+
+          if [ ! -s "debug.keystore" ] || ! keytool -list -keystore debug.keystore -storepass android -alias androiddebugkey > /dev/null 2>&1; then
+            rm -f debug.keystore
+            keytool -genkeypair -noprompt \
               -keystore debug.keystore \
               -storepass android \
               -alias androiddebugkey \
@@ -43,35 +45,60 @@ jobs:
               -validity 10000 \
               -dname "CN=Android Debug,O=Android,C=US"
             echo "Generated fallback debug.keystore"
+          else
+            echo "Verified debug.keystore successfully"
           fi
 
       - name: Set up Android SDK 36.1
         shell: bash
         run: |
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
-          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
-          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "Using SDK_ROOT=$SDK_ROOT"
 
-          SDKMANAGER="$(command -v sdkmanager || find "$SDK_ROOT/cmdline-tools" -name sdkmanager -type f 2>/dev/null | head -n 1 || true)"
+          SDKMANAGER="$(command -v sdkmanager || find "$SDK_ROOT/cmdline-tools" -name sdkmanager -type f 2>/dev/null | sort -r | head -n 1 || true)"
           if [ -z "$SDKMANAGER" ]; then
-            echo "Error: sdkmanager not found under $SDK_ROOT" >&2
+            echo "sdkmanager not found under $SDK_ROOT" >&2
+            ls -la "$SDK_ROOT" 2>&1 || true
             exit 1
           fi
-          chmod +x "$SDKMANAGER"
+          echo "Found sdkmanager: $SDKMANAGER"
 
+          if [ ! -x "$SDKMANAGER" ]; then
+            chmod +x "$SDKMANAGER" || true
+          fi
+
+          echo "Accepting Android SDK licenses..."
           set +o pipefail
-          yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses > /dev/null 2>&1 || true
           set -o pipefail
 
-          "$SDKMANAGER" --install "platform-tools" "build-tools;36.0.0" "platforms;android-36.1"
+          echo "Installing platform-tools, build-tools;36.0.0, and platforms;android-36.1..."
+          if ! "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platform-tools" "build-tools;36.0.0" "platforms;android-36.1"; then
+            echo "Retrying after updating cmdline-tools;latest..."
+            "$SDKMANAGER" --sdk_root="$SDK_ROOT" "cmdline-tools;latest" || true
+            SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -name sdkmanager -type f 2>/dev/null | sort -r | head -n 1 || echo "$SDKMANAGER")"
+            if ! "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platform-tools" "build-tools;36.0.0" "platforms;android-36.1"; then
+              echo "Available android-36 packages:" >&2
+              "$SDKMANAGER" --sdk_root="$SDK_ROOT" --list 2>&1 | grep -E "platforms;android-36|build-tools;36" >&2 || true
+              exit 1
+            fi
+          fi
+
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          ls -la "$SDK_ROOT/platforms" "$SDK_ROOT/build-tools"
 
       - name: Make Gradle wrapper executable
         run: chmod +x ./gradlew
 
       - name: Build Debug APK
+        env:
+          GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx3g
         run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
 
       - name: Run Unit & Robolectric Tests
+        env:
+          GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx3g
         run: ./gradlew :app:testDebugUnitTest --no-daemon --stacktrace
 
       - name: Upload Debug APK Artifact
